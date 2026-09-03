@@ -1,0 +1,248 @@
+{
+  "dataset": "test_normal",
+  "models": {
+    "qwen3-max": {
+      "model": "qwen3-max",
+      "dataset": "test_normal",
+      "baseline": {
+        "tasks": 168,
+        "successes": 73,
+        "failures": 95,
+        "tgc": 43.5,
+        "sgc": 33.9
+      },
+      "expected_failure_tasks": 95,
+      "completed_repair_tasks": 95,
+      "missing_tasks": [],
+      "runner_errors": {},
+      "baseline_failure_interactions": {
+        "mean": 2.126315789473684,
+        "median": 2
+      },
+      "doctor_anchor": {
+        "mean": 0.6526315789473685,
+        "median": 0
+      },
+      "methods": {
+        "full_retry": {
+          "successes": 3,
+          "total": 95,
+          "rate": 0.031578947368421054,
+          "wilson_95": [
+            0.010797139474424379,
+            0.08877098647308188
+          ],
+          "mean_regenerated_interactions": 2.126315789473684,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 33.68421052631579,
+          "median_total_api_calls": 18
+        },
+        "fixed_rollback_1": {
+          "successes": 3,
+          "total": 95,
+          "rate": 0.031578947368421054,
+          "wilson_95": [
+            0.010797139474424379,
+            0.08877098647308188
+          ],
+          "mean_regenerated_interactions": 1,
+          "median_regenerated_interactions": 1,
+          "mean_total_api_calls": 47.22105263157895,
+          "median_total_api_calls": 29
+        },
+        "fixed_rollback_3": {
+          "successes": 5,
+          "total": 95,
+          "rate": 0.05263157894736842,
+          "wilson_95": [
+            0.02268811304914955,
+            0.11734886117037888
+          ],
+          "mean_regenerated_interactions": 1.8736842105263158,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 34.242105263157896,
+          "median_total_api_calls": 19
+        },
+        "doctor_b1": {
+          "successes": 3,
+          "total": 95,
+          "rate": 0.031578947368421054,
+          "wilson_95": [
+            0.010797139474424379,
+            0.08877098647308188
+          ],
+          "mean_regenerated_interactions": 1.4736842105263157,
+          "median_regenerated_interactions": 1,
+          "mean_total_api_calls": 38.37894736842105,
+          "median_total_api_calls": 21
+        },
+        "doctor_b3": {
+          "successes": 5,
+          "total": 95,
+          "rate": 0.05263157894736842,
+          "wilson_95": [
+            0.02268811304914955,
+            0.11734886117037888
+          ],
+          "mean_regenerated_interactions": 1.4736842105263157,
+          "median_regenerated_interactions": 1,
+          "mean_total_api_calls": 36.21052631578947,
+          "median_total_api_calls": 20,
+          "mean_attempts_used": 2.9157894736842107
+        }
+      },
+      "paired_comparisons": {
+        "doctor_b3_vs_full_retry": {
+          "a_only": 2,
+          "b_only": 0,
+          "both": 3,
+          "neither": 90,
+          "exact_two_sided_p": 0.5
+        },
+        "doctor_b3_vs_doctor_b1": {
+          "a_only": 2,
+          "b_only": 0,
+          "both": 3,
+          "neither": 90,
+          "exact_two_sided_p": 0.5
+        },
+        "doctor_b3_vs_fixed_rollback_1": {
+          "a_only": 2,
+          "b_only": 0,
+          "both": 3,
+          "neither": 90,
+          "exact_two_sided_p": 0.5
+        },
+        "doctor_b3_vs_fixed_rollback_3": {
+          "a_only": 2,
+          "b_only": 2,
+          "both": 3,
+          "neither": 88,
+          "exact_two_sided_p": 1.0
+        }
+      }
+    },
+    "deepseek-v3": {
+      "model": "deepseek-v3",
+      "dataset": "test_normal",
+      "baseline": {
+        "tasks": 168,
+        "successes": 53,
+        "failures": 115,
+        "tgc": 31.6,
+        "sgc": 14.3
+      },
+      "expected_failure_tasks": 115,
+      "completed_repair_tasks": 115,
+      "missing_tasks": [],
+      "runner_errors": {},
+      "baseline_failure_interactions": {
+        "mean": 2.347826086956522,
+        "median": 2
+      },
+      "doctor_anchor": {
+        "mean": 0.7304347826086957,
+        "median": 0
+      },
+      "methods": {
+        "full_retry": {
+          "successes": 5,
+          "total": 115,
+          "rate": 0.043478260869565216,
+          "wilson_95": [
+            0.018712101106831386,
+            0.09775784934688925
+          ],
+          "mean_regenerated_interactions": 2.347826086956522,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 31.130434782608695,
+          "median_total_api_calls": 17
+        },
+        "fixed_rollback_1": {
+          "successes": 10,
+          "total": 115,
+          "rate": 0.08695652173913043,
+          "wilson_95": [
+            0.04791849741533478,
+            0.1526971720427934
+          ],
+          "mean_regenerated_interactions": 1,
+          "median_regenerated_interactions": 1,
+          "mean_total_api_calls": 41.11304347826087,
+          "median_total_api_calls": 27
+        },
+        "fixed_rollback_3": {
+          "successes": 7,
+          "total": 115,
+          "rate": 0.06086956521739131,
+          "wilson_95": [
+            0.029795116013329806,
+            0.12033312204215384
+          ],
+          "mean_regenerated_interactions": 2.0782608695652174,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 35.10434782608696,
+          "median_total_api_calls": 20
+        },
+        "doctor_b1": {
+          "successes": 6,
+          "total": 115,
+          "rate": 0.05217391304347826,
+          "wilson_95": [
+            0.024128549061825502,
+            0.10917054519277662
+          ],
+          "mean_regenerated_interactions": 1.617391304347826,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 36.017391304347825,
+          "median_total_api_calls": 25
+        },
+        "doctor_b3": {
+          "successes": 9,
+          "total": 115,
+          "rate": 0.0782608695652174,
+          "wilson_95": [
+            0.041717707746864535,
+            0.14206881791038214
+          ],
+          "mean_regenerated_interactions": 1.617391304347826,
+          "median_regenerated_interactions": 2,
+          "mean_total_api_calls": 41.29565217391304,
+          "median_total_api_calls": 24,
+          "mean_attempts_used": 2.8869565217391306
+        }
+      },
+      "paired_comparisons": {
+        "doctor_b3_vs_full_retry": {
+          "a_only": 7,
+          "b_only": 3,
+          "both": 2,
+          "neither": 103,
+          "exact_two_sided_p": 0.34375
+        },
+        "doctor_b3_vs_doctor_b1": {
+          "a_only": 3,
+          "b_only": 0,
+          "both": 6,
+          "neither": 106,
+          "exact_two_sided_p": 0.25
+        },
+        "doctor_b3_vs_fixed_rollback_1": {
+          "a_only": 3,
+          "b_only": 4,
+          "both": 6,
+          "neither": 102,
+          "exact_two_sided_p": 1.0
+        },
+        "doctor_b3_vs_fixed_rollback_3": {
+          "a_only": 4,
+          "b_only": 2,
+          "both": 5,
+          "neither": 104,
+          "exact_two_sided_p": 0.6875
+        }
+      }
+    }
+  },
+  "certificate_scope": "Verifier-certified local recovery from regenerated suffixes; exact MRS minimality is evaluated in the controlled exhaustive audit."
+}

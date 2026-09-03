@@ -1,0 +1,162 @@
+{
+  "benchmark": "ALFWorld",
+  "split": "eval_in_distribution",
+  "model": "qwen3-max",
+  "baseline_path": "alfworld_mrs/results/baseline_qwen3-max_valid_seen_30_v2.json",
+  "repair_cohort": 17,
+  "methods": {
+    "full_retry": {
+      "successes": 4,
+      "completed": 17,
+      "rate": 0.23529411764705882,
+      "wilson_95": [
+        0.09555044322080117,
+        0.4726179811956498
+      ],
+      "runner_errors": 0,
+      "mean_kept_actions": 0.0,
+      "mean_generated_actions": 16.941176470588236
+    },
+    "fixed_rollback_1": {
+      "successes": 1,
+      "completed": 17,
+      "rate": 0.058823529411764705,
+      "wilson_95": [
+        0.010460400984997592,
+        0.26982030637575405
+      ],
+      "runner_errors": 0,
+      "mean_kept_actions": 29.0,
+      "mean_generated_actions": 19.0
+    },
+    "fixed_rollback_3": {
+      "successes": 1,
+      "completed": 17,
+      "rate": 0.058823529411764705,
+      "wilson_95": [
+        0.010460400984997592,
+        0.26982030637575405
+      ],
+      "runner_errors": 0,
+      "mean_kept_actions": 27.0,
+      "mean_generated_actions": 18.88235294117647
+    },
+    "doctor_b1": {
+      "successes": 1,
+      "completed": 17,
+      "rate": 0.058823529411764705,
+      "wilson_95": [
+        0.010460400984997592,
+        0.26982030637575405
+      ],
+      "runner_errors": 0,
+      "mean_kept_actions": 3.6470588235294117,
+      "mean_generated_actions": 19.294117647058822
+    },
+    "doctor_b3": {
+      "successes": 1,
+      "completed": 17,
+      "rate": 0.058823529411764705,
+      "wilson_95": [
+        0.010460400984997592,
+        0.26982030637575405
+      ],
+      "runner_errors": 0,
+      "mean_kept_actions": 3.6470588235294117,
+      "mean_generated_actions": 19.294117647058822
+    }
+  },
+  "paired_comparisons": {
+    "full_retry_vs_fixed_rollback_1": {
+      "usable_pairs": 17,
+      "first_only": 4,
+      "second_only": 1,
+      "both": 0,
+      "neither": 12,
+      "exact_two_sided_p": 0.375
+    },
+    "full_retry_vs_fixed_rollback_3": {
+      "usable_pairs": 17,
+      "first_only": 4,
+      "second_only": 1,
+      "both": 0,
+      "neither": 12,
+      "exact_two_sided_p": 0.375
+    },
+    "full_retry_vs_doctor_b1": {
+      "usable_pairs": 17,
+      "first_only": 3,
+      "second_only": 0,
+      "both": 1,
+      "neither": 13,
+      "exact_two_sided_p": 0.25
+    },
+    "full_retry_vs_doctor_b3": {
+      "usable_pairs": 17,
+      "first_only": 3,
+      "second_only": 0,
+      "both": 1,
+      "neither": 13,
+      "exact_two_sided_p": 0.25
+    },
+    "fixed_rollback_1_vs_fixed_rollback_3": {
+      "usable_pairs": 17,
+      "first_only": 0,
+      "second_only": 0,
+      "both": 1,
+      "neither": 16,
+      "exact_two_sided_p": 1.0
+    },
+    "fixed_rollback_1_vs_doctor_b1": {
+      "usable_pairs": 17,
+      "first_only": 1,
+      "second_only": 1,
+      "both": 0,
+      "neither": 15,
+      "exact_two_sided_p": 1.0
+    },
+    "fixed_rollback_1_vs_doctor_b3": {
+      "usable_pairs": 17,
+      "first_only": 1,
+      "second_only": 1,
+      "both": 0,
+      "neither": 15,
+      "exact_two_sided_p": 1.0
+    },
+    "fixed_rollback_3_vs_doctor_b1": {
+      "usable_pairs": 17,
+      "first_only": 1,
+      "second_only": 1,
+      "both": 0,
+      "neither": 15,
+      "exact_two_sided_p": 1.0
+    },
+    "fixed_rollback_3_vs_doctor_b3": {
+      "usable_pairs": 17,
+      "first_only": 1,
+      "second_only": 1,
+      "both": 0,
+      "neither": 15,
+      "exact_two_sided_p": 1.0
+    },
+    "doctor_b1_vs_doctor_b3": {
+      "usable_pairs": 17,
+      "first_only": 0,
+      "second_only": 0,
+      "both": 1,
+      "neither": 16,
+      "exact_two_sided_p": 1.0
+    }
+  },
+  "certificate_scope": "Verifier-certified local recovery from regenerated suffixes; exact MRS minimality is evaluated in the controlled exhaustive audit.",
+  "baseline": {
+    "episodes_completed": 30,
+    "successes": 13,
+    "success_rate": 0.43333333333333335,
+    "wilson_95": [
+      0.2737748557646652,
+      0.6080269299918639
+    ],
+    "failures": 17
+  }
+}

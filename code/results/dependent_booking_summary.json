@@ -1,0 +1,76 @@
+{
+  "family": "dependent_booking",
+  "description": "Booking / payment / cancel / refund chains \u2014 structurally distinct from dependent_tools (service-ticket / diagnosis / patch).",
+  "n_seeds": 8,
+  "tasks_per_seed": 32,
+  "templates": [
+    "wrong_listing_held",
+    "payment_before_hold",
+    "refund_before_cancel",
+    "cancel_after_refund_window",
+    "duplicate_payment",
+    "modify_after_payment",
+    "cancel_wrong_booking_id"
+  ],
+  "overall": {
+    "total": 908,
+    "recovered": 638,
+    "recovery_rate": 0.7026431718061674,
+    "h_distribution": {
+      "1": 518,
+      "2": 120
+    },
+    "single_step": 518,
+    "multi_step": 120,
+    "multi_step_rate_among_recovered": 0.18808777429467086
+  },
+  "per_template": {
+    "wrong_listing_held": {
+      "recovered": 202,
+      "h_distribution": {
+        "1": 202
+      },
+      "total": 256
+    },
+    "payment_before_hold": {
+      "recovered": 202,
+      "h_distribution": {
+        "1": 202
+      },
+      "total": 256
+    },
+    "refund_before_cancel": {
+      "recovered": 60,
+      "h_distribution": {
+        "2": 60
+      },
+      "total": 114
+    },
+    "cancel_after_refund_window": {
+      "recovered": 60,
+      "h_distribution": {
+        "1": 60
+      },
+      "total": 114
+    },
+    "duplicate_payment": {
+      "recovered": 54,
+      "h_distribution": {
+        "1": 54
+      },
+      "total": 54
+    },
+    "modify_after_payment": {
+      "recovered": 0,
+      "h_distribution": {},
+      "total": 0
+    },
+    "cancel_wrong_booking_id": {
+      "recovered": 60,
+      "h_distribution": {
+        "2": 60
+      },
+      "total": 114
+    }
+  }
+}

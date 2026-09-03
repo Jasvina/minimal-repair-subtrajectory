@@ -1,0 +1,205 @@
+\documentclass[letterpaper]{article}
+\usepackage[submission]{aaai2027}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\usepackage{flafter}
+\urlstyle{rm}
+\def\UrlFont{\rm}
+\usepackage{natbib}
+\usepackage{caption}
+\frenchspacing
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+
+\setcounter{secnumdepth}{2}
+
+\title{Technical Supplement: Minimal Repair Subtrajectories}
+\author{Anonymous Submission}
+\affiliations{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This anonymous technical supplement provides the controlled and public-benchmark
+protocols, evaluation definitions, execution requirements, and artifact
+organization associated with the submitted paper. It introduces no additional
+claim beyond the main paper.
+\end{abstract}
+
+% Standalone technical-supplement body. Compile through TechnicalSupplement.tex.
+% This file is intentionally not input by the submitted main paper.
+
+\appendix
+
+\section{Scope and Artifact Organization}
+This supplement expands the reproducibility and diagnostic evidence for the
+submitted paper. It does not introduce a new task, metric, model, or claim. The
+main paper remains self-contained; the material below gives the controlled and
+public-benchmark protocols, evaluation definitions, execution requirements,
+and artifact organization needed to audit the reported experiments.
+
+The accompanying anonymous code-and-data archive contains the controlled
+generator and verifier, contiguous-span search, public repair adapters, final
+experiment settings, and compact aggregate results. It does not contain API
+credentials, model weights, raw API transcripts, caches, or third-party
+benchmark packages. All paths below are relative to the \texttt{code/}
+directory at the archive root.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{p{0.34\columnwidth}p{0.56\columnwidth}}
+\toprule
+Archive path & Contents \\
+\midrule
+\texttt{VRSO/formal\_experiments/} & Controlled environments, replay, and span search \\
+\texttt{scripts/} & Controlled audits, $\tau^2$ entry point, and SFT utilities \\
+\texttt{public/} & ToolSandbox, AppWorld, and ALFWorld repair adapters \\
+\texttt{results/} & Compact aggregates and paired comparisons \\
+\texttt{configs/} & Search and benchmark settings \\
+\bottomrule
+\end{tabular}
+\caption{Organization of the anonymous code-and-data archive.}
+\label{tab:supp-artifact-layout}
+\end{table}
+
+\section{Controlled Benchmark Protocol}
+\subsection{DependentTools}
+The fresh audit reported in Tables 2--3 of the main paper uses 15 seeds and 64
+evaluation failures per seed, for 960 failures drawn from the same seven causal
+templates. The separate full controlled analysis in Section~3.2 contains
+81,920 parameterized failures. The maximum repair length is four. Generation,
+replay, and verification are deterministic after fixing the seed.
+
+For each failed trace, the evaluator enumerates contiguous spans in increasing
+length. A span passes when its replacement followed by replay changes the binary
+verifier from failure to success. Exhausting every shorter span under the same
+candidate space certifies minimality.
+
+The shrink audit starts from successful windows of width two through five and
+removes actions while preserving verifier success. The neighboring-unit audit
+holds oracle replacement quality fixed and compares one step, fixed windows,
+MRS, corrected suffixes, full trajectories, and unrestricted edit sets. This
+separates the structural sufficiency of the repair unit from replacement-model
+quality.
+
+\subsection{DependentBooking}
+DependentBooking supplies a second constraint topology based on time-bounded
+holds, payments, cancellations, and refunds. It uses eight seeds and 32 task
+candidates per seed, yielding 908 verified failures across the generated repair
+candidates. Of these failures, 638 are recovered, and 120 recoveries require
+more than one action. The benchmark uses the same increasing-length
+verification rule as DependentTools.
+
+\section{Public-Benchmark Protocol}
+\subsection{ToolSandbox}
+ToolSandbox uses the 91 canonical scenarios that do not require the unavailable
+RapidAPI service. Recovery requires all non-linguistic milestones and no
+minefields. Every repair condition receives the same task identifiers, task
+feedback, and action budget. Transport failures are logged separately and do
+not enter the task-recovery numerator.
+
+\subsection{AppWorld}
+AppWorld uses the official executable state tests. Each condition starts from a
+clean task state, retains an unchanged prefix, and regenerates from an
+interaction checkpoint. Normal-test denominators are fixed by the original
+model failures before repair.
+
+\subsection{ALFWorld}
+ALFWorld uses 30 \texttt{valid\_seen} games per model, the official binary goal
+verifier, and a common 20-action regeneration budget. These experiments
+characterize prefix validity for routing between localized repair and restart;
+exact MRS minimality is measured by the controlled exhaustive audit.
+
+DeepSeek-V3 and Qwen3-Max use the API identifiers recorded by the runners.
+AppWorld and ALFWorld use deterministic decoding for single candidates.
+AppWorld uses temperature 0.25 only for the three-candidate doctor condition.
+ToolSandbox retains provider defaults.
+
+\section{Metrics and Statistical Comparisons}
+Recovery is the number of original failures whose official verifier changes
+from failure to success. Repair size is the number of replaced actions.
+Controlled experiments additionally report the shortest passing span within the
+fixed replacement space. Public comparisons use exact paired McNemar tests
+because every policy is evaluated on the same original failures.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{p{0.36\columnwidth}p{0.54\columnwidth}}
+\toprule
+Claim family & Archive entry point \\
+\midrule
+Controlled minimality & \texttt{scripts/run\_dependent\_tool\_*} \\
+Second constraint family & \texttt{scripts/dependent\_booking\_*} \\
+$\tau^2$ strict replay & \texttt{scripts/run\_tau2\_repair\_search.py} \\
+Public recovery & \texttt{public/} and \texttt{results/} \\
+LoRA supervision & \texttt{scripts/*sft*} \\
+\bottomrule
+\end{tabular}
+\caption{Entry points corresponding to the reported claim families.}
+\label{tab:supp-claim-map}
+\end{table}
+
+\section{Training Configuration}
+The included preparation, training, and evaluation scripts record the matched
+LoRA configuration used for the supervision comparison. The backbone is
+Qwen2.5-7B-Instruct. The final settings are rank 16, scale 32, dropout 0.05, two
+epochs, learning rate $10^{-4}$, batch size 1, and 16-step gradient
+accumulation. The compared supervision units use matched example counts and the
+same optimization configuration.
+
+\section{Execution Requirements}
+The controlled audit is CPU-only and uses Python 3.10 or newer. Public runs
+require the corresponding official benchmark installation and an
+OpenAI-compatible model API. LoRA training requires a CUDA-capable machine. The
+archive does not redistribute public benchmark datasets or model weights. API
+credentials and private endpoints remain external to the archive.
+
+From the archive's \texttt{code/} directory, the 15-seed controlled audit is
+launched with:
+\begin{quote}
+\scriptsize\ttfamily
+python scripts/run\_dependent\_tool\_multiseed.py
+--run-name reproduction
+--seeds 3,7,11,13,17,19,23,29,31,37,41,43,47,53,59
+--train-count 512 --eval-count 64
+--max-span-length 4 --failure-set extended
+\end{quote}
+
+The expected aggregate is stored in
+\texttt{results/controlled\_15seed\_summary.json}. The neighboring-unit and
+contiguity audit is summarized in
+\texttt{results/neighbor\_contiguity\_summary.md}. The public result files
+record the original-failure denominators, recovered-failure counts, confidence
+intervals where reported, and paired comparisons.
+
+\section{Reproduction Workflow}
+The following sequence covers the included claim-centered reproduction paths.
+\begin{enumerate}
+  \item Install the compact Python dependencies listed in
+  \texttt{requirements.txt}.
+  \item Run the controlled audit above and compare its aggregate with the
+  bundled summary.
+  \item For a public benchmark, install its official environment separately,
+  place the matching adapter in that checkout, and inspect the runner's
+  command-line help before execution.
+  \item Provide API credentials only through environment variables. Model
+  identifiers are supplied through the runner interface and no credential is
+  written into the archive.
+  \item Use the scripts in \texttt{public/} and \texttt{results/} to reproduce
+  or inspect the public recovery counts and paired comparisons.
+\end{enumerate}
+
+The package is scoped to the proposed method and its direct verification
+utilities, consistent with the submitted reproducibility checklist. Each
+included file either executes a reported protocol or verifies a reported
+aggregate.
+
+\end{document}
+

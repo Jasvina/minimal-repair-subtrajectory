@@ -1,98 +1,105 @@
-# Minimal Repair Subtrajectory (MRS)
+# Minimal Repair Subtrajectories (MRS)
 
-Code and data for the paper:
+Official code, paper source, experimental summaries, and reproducibility
+materials for **Minimal Repair Subtrajectories: Certified Recovery for
+Deterministic Failures in Long-Horizon Agent Tasks**.
 
-> **Minimal Repair Subtrajectories: A Verifier-Certified Recovery Unit for Long-Horizon Agent Tasks**
->
-> Anonymous Authors — EMNLP 2026 Submission
+> AAAI 2027 submission — under review.
 
 ## Overview
 
-LLM agents executing long-horizon tasks frequently fail due to errors that cascade silently across interdependent tool calls. We find that **72% of recoverable failures require modifying multiple consecutive steps**, not just a single action. This repository implements the **Minimal Repair Subtrajectory (MRS)** framework: the shortest contiguous span of a failed trajectory whose verifier-backed replay-replacement restores task success.
+Long-horizon LLM agents often fail through cascades across interdependent tool
+calls. Repairing one isolated action can be too narrow, while regenerating an
+entire trajectory discards a prefix that may already be correct. MRS defines a
+repair unit between these extremes: the shortest contiguous subtrajectory whose
+replacement, followed by verifier-backed replay, restores task success.
 
-<p align="center">
-  <img src="assets/figure_1_paradigm_comparison.png" width="90%" alt="MRS vs step-level and trajectory-level repair"/>
-</p>
+The repository contains:
 
-### Key Results
+- controlled DependentTools and DependentBooking environments;
+- contiguous-span search and deterministic replay verification;
+- strict-replay integration for tau2;
+- matched repair adapters for ToolSandbox, AppWorld, and ALFWorld;
+- neighboring-unit, shrink-quality, and contiguity audits;
+- LoRA data preparation, training, and evaluation scripts;
+- compact aggregate results, paper source, and technical supplement.
 
-- MRS outperforms full-trajectory imitation by up to **+53.3 pp** under restricted output budgets
-- A single cross-domain MRS demonstration recovers **76.7%** of failures on the real-world tau2 telecom benchmark
-- A three-model ensemble achieves **100% recovery** on a 30-task slice where baselines collapse
-- LoRA fine-tuning with MRS yields **+15.4 pp** over full-trajectory objectives
+## Main findings
 
-## Repository Structure
+- In the full controlled analysis, 72% of 81,920 parameterized DependentTools
+  failures require repairing two to four steps.
+- On the tau2 strict-replay subset, the framework recovers 34 of 53 eligible
+  failures (64.2%), including five multi-step repairs.
+- On a fresh 960-failure audit, MRS matches the 100% recovery of wider repair
+  units while replacing 1.98–3.16× fewer actions.
+- With matched fine-tuning examples, MRS supervision raises recovery from 51.9%
+  to 67.3% and exact-minimal localization from 42.1% to 58.9%.
+- ToolSandbox, AppWorld, and ALFWorld expose a practical routing principle:
+  preserve and repair a trustworthy prefix; restart when the plan is globally
+  invalid.
 
-```
-minimal-repair-subtrajectory/
-├── benchmarks/
-│   ├── dependent_tools/          # Controlled benchmark: 7 failure templates, stateful tool chains
-│   │   ├── env.py                # Environment with state-dependent tool execution
-│   │   ├── oracle.py             # Exhaustive upper-bound span search (reference plan)
-│   │   ├── runner.py             # Trajectory generation and failure injection
-│   │   ├── ranking.py            # Anchor localization for controlled setting
-│   │   └── doctor_model_v2.py    # Doctor LLM integration for controlled benchmark
-│   ├── dependent_booking/        # Second failure family (time-bounded holds, payment chains)
-│   │   └── env.py
-│   └── tau2/                     # tau2-bench integration for real-world evaluation
-│       ├── repair_execution.py   # Replay-based repair execution on tau2
-│       ├── runner.py             # End-to-end tau2 evaluation driver
-│       └── normalize.py          # Trajectory normalization utilities
-├── runtime/
-│   ├── search/
-│   │   ├── minimal_repair_search.py   # Core MRS extraction loop (Algorithm 1)
-│   │   ├── start_point_ranker.py      # Anchor proposal via heuristic signals
-│   │   ├── repair_generator.py        # Doctor LLM: replacement subtrajectory generation
-│   │   ├── span.py                    # ContiguousSpan data structure
-│   │   ├── branch_executor.py         # Replay-replacement execution engine
-│   │   └── search_config.py           # Search hyperparameters (K, H, B)
-│   ├── analysis/
-│   │   ├── plot_hstar.py              # Figure 2: h* distribution plots
-│   │   └── recoverability_report.py   # Recoverability metrics computation
-│   └── io/
-│       ├── trajectory_schema.py       # Unified trajectory representation
-│       └── save_utils.py
-├── scripts/
-│   ├── run_controlled_benchmark.py           # Reproduce Section 3 trajectory analysis
-│   ├── run_tau2_repair.py                    # Reproduce Section 5 tau2 experiments
-│   ├── run_in_context_evaluation.py          # Reproduce Section 5.2 in-context results
-│   ├── run_sft_training.py                   # Reproduce Section 5.3 LoRA fine-tuning
-│   ├── run_anchor_keyword_ablation.py        # Reproduce Appendix D ablation
-│   └── render_figures.py                     # Generate all paper figures
-├── configs/
-│   └── default_search.yaml        # Default search configuration
-├── data/
-│   └── v8_all_runs_20260514.json  # Complete evaluation ledger (100+ runs)
-├── requirements.txt
+## Repository layout
+
+```text
+.
+├── code/                          # Runnable method and experiment code
+│   ├── VRSO/formal_experiments/   # MRS search, replay, and controlled tasks
+│   ├── public/                    # Public benchmark repair adapters
+│   ├── scripts/                   # Audits, tau2, and LoRA entry points
+│   ├── configs/                   # Search and benchmark configuration
+│   └── results/                   # Compact reported aggregates
+├── paper/
+│   ├── source/                    # AAAI LaTeX, bibliography, checklist, figures
+│   └── submitted/                 # Submitted paper and checklist PDFs
+├── supplement/
+│   ├── TechnicalSupplement.tex    # Single-file AAAI technical supplement
+│   └── aaai2027.sty               # Official AAAI style required to compile
+├── docs/
+│   ├── REPRODUCIBILITY.md         # Reproduction paths and requirements
+│   ├── RESULTS.md                 # Result/claim map
+│   └── DATA_AND_ARTIFACTS.md      # Dataset and artifact boundaries
+├── LICENSE
 └── README.md
 ```
 
-## Code Release
+## Quick start
 
-> **The full codebase, evaluation data, and reproduction scripts are being prepared for public release.** We are cleaning and documenting the code to ensure full reproducibility. The release will include:
->
-> - Complete controlled benchmark generator (`DependentTools` and `DependentBooking`)
-> - Automated MRS extraction pipeline for tau2-bench
-> - In-context evaluation and LoRA fine-tuning scripts
-> - Pre-computed evaluation ledger (`v8_all_runs_20260514.json`) covering all 100+ runs
-> - All figure rendering scripts
->
-> **Expected release: upon paper acceptance.**
->
-> In the meantime, please refer to the repository structure below and the paper appendix for implementation details.
+The controlled audit is CPU-only and requires Python 3.10 or newer.
 
-## Citation
-
-```bibtex
-@inproceedings{anonymous2026mrs,
-  title     = {Minimal Repair Subtrajectories: A Verifier-Certified Recovery Unit for Long-Horizon Agent Tasks},
-  author    = {Anonymous},
-  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
-  year      = {2026},
-  note      = {Under review}
-}
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r code/requirements.txt
+cd code
+python scripts/run_dependent_tool_multiseed.py \
+  --run-name reproduction \
+  --seeds 3,7,11,13,17,19,23,29,31,37,41,43,47,53,59 \
+  --train-count 512 --eval-count 64 \
+  --max-span-length 4 --failure-set extended
 ```
+
+The expected aggregate is in
+[`code/results/controlled_15seed_summary.json`](code/results/controlled_15seed_summary.json).
+For other paths, see [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
+Public benchmark datasets, model weights, and API credentials are not
+redistributed.
+
+## Paper and supplement
+
+- [Submitted paper](paper/submitted/AAAI2027_MRS_Paper.pdf)
+- [Reproducibility checklist](paper/submitted/AAAI2027_MRS_Checklist.pdf)
+- [Paper LaTeX source](paper/source/main.tex)
+- [Technical supplement](supplement/TechnicalSupplement.tex)
+
+## Scope of certification
+
+Controlled experiments can establish exact minimality within their fixed
+replacement space by exhausting every shorter contiguous span. Public
+environments report verifier-certified recovery from regenerated suffixes; they
+test prefix validity and practical recovery rather than exhaustive minimality.
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+Original code in this repository is released under the MIT License. Public
+benchmarks, datasets, models, and their assets remain governed by their
+respective licenses and distribution terms.

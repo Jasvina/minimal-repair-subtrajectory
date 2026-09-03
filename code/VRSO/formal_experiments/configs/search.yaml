@@ -1,0 +1,4 @@
+candidate_span_starts_per_failure: 5
+beam_width: 3
+max_span_length_pilot: 2
+max_span_length_main: 3

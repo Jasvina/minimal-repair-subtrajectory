@@ -1,0 +1,543 @@
+\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
+\usepackage[submission]{aaai2027} % DO NOT CHANGE THIS
+\usepackage[hyphens]{url} % DO NOT CHANGE THIS
+\usepackage{graphicx} % DO NOT CHANGE THIS
+\urlstyle{rm} % DO NOT CHANGE THIS
+\def\UrlFont{\rm} % DO NOT CHANGE THIS
+\usepackage{natbib} % DO NOT CHANGE THIS
+\usepackage{caption} % DO NOT CHANGE THIS
+\frenchspacing % DO NOT CHANGE THIS
+
+% Packages required by this manuscript and permitted by the AAAI author kit.
+\usepackage{amsmath}
+\usepackage{booktabs}
+\graphicspath{{figures/}}
+
+% AAAI forbids hyperref, but the ACL source used \texorpdfstring for PDF
+% bookmarks. Preserve the typeset form without loading the forbidden package.
+\providecommand{\texorpdfstring}[2]{#1}
+
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+
+% Number sections and subsections; AAAI permits depth 1 or 2.
+\setcounter{secnumdepth}{2}
+
+\title{Minimal Repair Subtrajectories: Verifier-Certified, Low-Edit Recovery for Long-Horizon Agents}
+
+% Author information can be set in various styles:
+% For several authors from the same institution:
+% \author{Author 1 \and ... \and Author n \\
+%         Address line \\ ... \\ Address line}
+% if the names do not fit well on one line, use
+%         Author 1 \\ {\bf Author 2} \\ ... \\ {\bf Author n} \\
+% For authors from different institutions:
+% \author{Author 1 \\ Address line \\  ... \\ Address line
+%         \And  ... \And
+%         Author n \\ Address line \\ ... \\ Address line}
+% To start a separate ``row'' of authors use \AND, as in
+% \author{Author 1 \\ Address line \\  ... \\ Address line
+%         \AND
+%         Author 2 \\ Address line \\ ... \\ Address line \And
+%         Author 3 \\ Address line \\ ... \\ Address line}
+
+% Required anonymous-submission placeholders from the AAAI-27 author kit.
+% The submission option also suppresses author and affiliation details.
+\author{Anonymous Submission}
+\affiliations{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Large language model agents executing long-horizon tasks often fail due to cascading errors across interdependent tool calls. Existing repair methods either rewrite entire trajectories at high cost or isolate single steps. Neither approach handles failures that require coordinated changes across multiple steps. We analyze replayable failures on the \texorpdfstring{$\tau^2$}{tau2} benchmark and find that 14.7\% of recoverable cases cannot be fixed by a single step. These failures share a common pattern: an early error propagates through a chain of mandatory subsequent actions, making multi-step modification necessary. Based on this observation, we define the Minimal Repair Subtrajectory (MRS) as the shortest contiguous span whose replacement restores task success. We design a training-free extraction framework using a generator--verifier loop. On a controlled benchmark that isolates strong dependencies, 72\% of failures require multi-step repair. On the \texorpdfstring{$\tau^2$}{tau2} replayable subset, our extraction framework achieves 64.2\% recovery, and MRS-derived supervision outperforms full-trajectory imitation by up to 53.3 percentage points under restricted budgets.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Language agents couple LLMs with memory, actions, and feedback \citep{sumers2024coala, yao2022react} to operate across customer service \citep{yao2024tau}, software and web environments \citep{jimenez2024swe, zhou2024webarena, drouin2024workarena}, and embodied or transactional tasks \citep{yao2022webshop, deng2023mind2web}. Their success depends on extended chains of tool selection, argument construction, observation interpretation, and replanning \citep{schick2023toolformer, qin2024toolllm, li2023apibank, huang2024metatool}. When an early action corrupts the state consumed downstream, repairing the visibly wrong step may be too narrow, while restarting the entire trajectory discards a potentially valuable prefix.
+
+This creates a missing systems primitive: \emph{what is the smallest verified part of a failed trajectory that must change?} Existing abstractions answer adjacent questions. Step-level attribution and process supervision identify suspicious actions \citep{lightman2024let, wang2024math, zhang2025agent}; self-correction and retry generate another trajectory \citep{shinn2023reflexion, madaan2023self}. A repair system instead needs a success-restoring interval with explicit boundaries, an executable replacement, and evidence that the environment accepts the result.
+
+Replayable agent environments make this stronger objective attainable. A checkpoint preserves the successful prefix, replay recomputes the consequences of a candidate replacement, and a task verifier decides recovery. Together, these components support certificates based on execution rather than model self-judgment. We study this setting across deterministic controlled tasks and public environments with snapshots, executable state, or binary goal verification.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figure1_1_.pdf}
+\caption{Three candidate repair-unit granularities. (a) Step-level: marks a suspect action but cannot certify that correcting it alone recovers success. (b) Trajectory-level: rewrites the entire run, leaving the repair unit implicit. (c) MRS (ours): the shortest contiguous span whose verifier-backed replay-replacement restores success.}
+\label{fig:paradigm}
+\end{figure}
+
+We call this unit the \emph{Minimal Repair Subtrajectory}: the shortest successful contiguous replacement under a specified candidate space. MRS is the trajectory-level rewrite dual of delta debugging \citep{zeller2002simplifying}. A doctor proposes anchors and replacement spans, a patient supplies the failed execution, and an independent verifier certifies the replay. Bounded search yields certified local recovery; exhaustive elimination of shorter spans yields a minimality certificate. The method is post-hoc, training-free, and explicitly budgets verifier calls.
+
+The empirical evidence makes repair granularity consequential. In the public \texorpdfstring{$\tau^2$}{tau2} benchmark \citep{yao2024tau, barres2025tau2bench}, MRS-style search recovers 34 of 53 strict-replay-eligible failures, including five multi-step repairs. Controlled dependency tasks then make the structure measurable: 72\% of 81,920 parameterized \textsc{DependentTools} failures require two to four repaired steps. On a 960-failure audit, MRS matches the 100\% recovery of width-five windows, corrected suffixes, and full retry while using 1.98--3.16$\times$ fewer replacement actions.
+
+The benefit extends from repair to reuse. At a 1,400-token budget, MRS demonstrations outperform full trajectories in 10 of 14 configurations and recover 148 versus 131 of 160 paired failures. With matched fine-tuning examples, MRS raises recovery from 51.9\% to 67.3\% and exact-minimal localization from 42.1\% to 58.9\%. Public ToolSandbox, AppWorld, and ALFWorld experiments additionally expose an actionable systems principle: localized recovery is most valuable when replay preserves a trustworthy prefix, motivating repair routing by prefix validity.
+
+We make four contributions:
+\begin{itemize}
+    \item We introduce MRS, a formally defined repair unit that couples minimal contiguous change with verifier-backed replay.
+    \item We develop a training-free doctor--patient--verifier search that returns certified recoveries with bounded verification cost.
+    \item We establish the value of minimality against neighboring repair units, showing full recovery with substantially fewer replaced actions.
+    \item We demonstrate that MRS converts failures into high-density supervision for prompting and fine-tuning, and validate localized recovery across four public replayable settings.
+\end{itemize}
+
+
+\section{Related Work}\label{sec:related}
+
+Recent literature investigates failure attribution within long-horizon tasks. \citet{zhang2025agent} formalize step-level attribution, while AgenTracer \citep{zhang2025agentracer} and AgentDebug \citep{zhu2025llm} isolate root causes through counterfactual replay or taxonomic categorization. MRS advances from locating a suspect step to executing a multi-step contiguous span search, determining the boundaries of successful recovery and certifying the resulting repair through a deterministic task verifier \citep{huang2024large, stechly2025self}.
+
+Process Reward Models (PRMs) score individual reasoning steps \citep{lightman2024let, wang2024math}. AgentPRM reformulates action values as goal progress \citep{xi2026agentprm}, while CSO verifies critical decisions for post-training \citep{cso2026}. MRS adds the complementary question of repair extent. In our data, the PRM-localized step aligns with the MRS anchor in 76.7\% of cases, while exact span-length inference reaches 62.5\%, demonstrating that anchor detection and boundary identification are distinct tasks. Tree-search methods such as LATS \citep{zhou2024language} replan entire futures; MRS identifies the shortest sufficient contiguous span.
+
+Self-correction mechanisms like Reflexion \citep{shinn2023reflexion}, Self-Refine \citep{madaan2023self}, and CRITIC \citep{gou2024critic} rely on text feedback or full re-runs, leaving the repair unit implicit. ExpeL \citep{zhao2024expel}, ETO \citep{song2024trial}, AgentHER \citep{ding2026agenther}, and ECHO \citep{hu2025sample} relabel or reuse experience; workflow memory and skill libraries instead retain reusable procedures \citep{wang2025awm, wang2024voyager}. Closer to our setup, STeP \citep{chen2025training} splices sub-trajectories, Agent-R \citep{yuan2025agent} forks corrected branches, and DoVer \citep{ma2025dover} verifies interventions. MRS preserves the original goal and makes contiguous minimality an explicit, verifier-checkable target.
+
+The failure distributions analyzed in this work span established agent frameworks including MetaGPT \citep{hong2024metagpt} and AutoGen \citep{wu2024autogen}. Broader interactive evaluation covers real-world APIs, executable code, and multi-turn progress metrics \citep{qin2024toolllm, yang2023intercode, ma2024agentboard, liu2024agentbench, mialon2024gaia, wang2024mint}; scalable trajectory synthesis provides complementary training data \citep{xu2025agenttrek}. Our formulation is the structural dual of delta debugging \citep{zeller2002simplifying}: delta debugging isolates failure-inducing inputs, while MRS identifies success-restoring action spans. This positions MRS within the broader automated program repair lineage \citep{le2012genprog, mechtaev2016angelix}, operating at the trajectory level rather than the source-code level.
+
+
+\section{Empirical Trajectory Analysis}\label{sec:trajanalysis}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figure_2_failure_analysis.pdf}
+\caption{Controlled trajectory analysis. (a) On \textsc{DependentTools}, 28\% of recoverable failures admit a single-step repair and 72\% require 2--4 steps. (b) Five of seven templates exceed 69\% multi-step propagation. (c) \textsc{DependentBooking} shows non-trivial multi-step repair beyond the original templates.}
+\label{fig:failure-analysis}
+\end{figure*}
+
+\subsection{Multi-step repair on \texorpdfstring{$\tau^2$}{tau2}}
+
+On \texorpdfstring{$\tau^2$}{tau2} \citep{yao2024tau, barres2025tau2bench}, 149 failures are normalized from 442 source trajectories. The strict-replay protocol admits 53 failures, and our bounded search recovers 34 (64.2\%). Five certified recoveries span multiple steps, providing direct public-benchmark evidence that the required repair unit can extend beyond a single action.
+
+\subsection{Controlled validation on DependentTools}
+
+To test whether these properties inherently lead to multi-step necessity, we construct a controlled synthetic benchmark, \textsc{DependentTools}, that explicitly instantiates strong causal dependencies. \textsc{DependentTools} features seven distinct failure templates that span service-ticket, diagnosis, and patch dependency chains. Each template injects a corruption that propagates through a mandatory chain of subsequent tool calls --- mirroring the worst-case scenario observed in \texorpdfstring{$\tau^2$}{tau2}'s multi-step failures.
+
+We generate 81,920 parameterized failures from seven hand-authored causal templates and 15 random seeds. This controlled design holds the seven causal structures fixed while systematically varying their arguments and execution states. For each failure, we exhaustively search contiguous spans at increasing lengths using replacements from five successful trajectories. Exact replay and a binary verifier identify the shortest passing span; its length is the controlled ground-truth $h^*$.
+
+Aggregated across all failures on \textsc{DependentTools}, only $28\%$ admit a single-step fix ($h^* = 1$), whereas $72\%$ require multi-step interventions ($h^* \geq 2$), as illustrated in Figure~\ref{fig:failure-analysis}a. The empirical distribution concentrates primarily at $h^* = 2$ ($42\%$) and $h^* = 3$ ($20\%$). These findings demonstrate that when a task exhibits the strong causal dependencies identified in \texorpdfstring{$\tau^2$}{tau2}'s multi-step failures, single-step corrections are structurally inadequate for the majority of cases.
+
+The evaluated failure templates exhibit a multi-step propagation rate ranging from $43.1\%$ to $100.0\%$ (Figure~\ref{fig:failure-analysis}b), with five of the seven templates exceeding $69\%$. Even the most localized error template, wherein only a single tool argument is corrupted, manifests a $43.1\%$ multi-step requirement. This occurs because downstream validation checks typically mandate an additional, separate corrective action to restore environmental alignment, causing the error to cascade downstream.
+
+To test a second dependency family, \textsc{DependentBooking} uses time-bounded holds, payment-requires-hold, and refund-requires-cancel constraints. Of 908 failures, 70.3\% are recoverable and 18.8\% of those require multi-step spans. The result reproduces multi-step repair under a distinct state machine and constraint system.
+
+\subsection{Complementary Evidence Across Environments}
+
+\texorpdfstring{$\tau^2$}{tau2} and the controlled benchmarks serve complementary roles. The public benchmark demonstrates multi-step recovery in naturally collected agent failures. \textsc{DependentTools} supplies exhaustive ground truth for dependency-rich trajectories, and \textsc{DependentBooking} tests a second constraint topology. Together they establish both external occurrence and controlled necessity without treating their different task distributions as interchangeable prevalence estimates.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figure1_2_.pdf}
+\caption{The doctor--patient--verifier search. The patient emits a failed trajectory; the doctor proposes anchors and replacements; the verifier certifies recovery. Bounded search returns a recovery certificate, and exhaustive shorter-span elimination upgrades it to an MRS certificate.}
+\label{fig:framework}
+\end{figure*}
+
+\section{The Minimal Repair Subtrajectory}\label{sec:formal}
+
+Let $\tau^-=(y_1,\dots,y_T)$ be a failed trace. Each $y_t$ is one executed agent action together with its resulting environment observation, and $T$ is the number of executed actions.
+
+The external verifier is $V:\mathcal{T}\rightarrow\{0,1\}$, where $\mathcal{T}$ is the set of executable traces and $V(\tau^-)=0$. A checkpoint $s_{i-1}$ stores the environment state immediately before action $i$.
+
+For the inclusive interval $z=[i,j]$, its width is $|z|=j-i+1$. The set $\mathcal{C}(z;s_{i-1})$ contains the admissible replacement action sequences generated for that checkpoint; a replacement may contain a different number of actions from $z$.
+
+$\mathrm{Replay}(\tau^-,z,\hat z)$ restores $s_{i-1}$, executes $\hat z$, and then re-executes the original suffix $y_{j+1:T}$, while observations are recomputed by the environment. A span is recoverable if this execution passes $V$.
+
+\paragraph{Minimal Repair Subtrajectory (MRS).}
+A span $z^*$ is an MRS if it is recoverable and no shorter recoverable contiguous span exists anywhere in the trajectory:
+\begin{equation}
+\begin{aligned}
+h^*(\tau^-) 
+&= \min_z \bigl\{ |z| : \\
+&\qquad \exists \hat z\in\mathcal{C}(z;s_{i-1}) \;\; V(\mathrm{Replay}(\tau^-, z, \hat z)) = 1 \bigr\}.
+\end{aligned}
+\end{equation}
+Certification requires a successful replay and elimination of every shorter span under the same $\mathcal{C}$. This is the rewrite dual of delta debugging \citep{zeller2002simplifying}.
+
+If no span passes, we set $h^*(\tau^-)=\infty$. Otherwise the minimum length is unique, although multiple locations or replacements may attain it. The fraction with $h^*>1$ measures when one-step correction is insufficient.
+
+This definition uses replacement followed by replay of the recorded suffix. For public benchmarks that regenerate the suffix, the same verifier-backed interface yields a \emph{local-recovery certificate}; exhaustive recorded-suffix replay yields the stronger MRS certificate.
+
+
+
+
+\section{Extraction: Doctor-Patient-Verifier}\label{sec:method}
+
+Figure~\ref{fig:framework} searches without reference plans. Bounded public search returns \emph{doctor-localized certified recoveries}; exhaustive shorter-span elimination additionally certifies minimality.
+
+The patient is the target agent. Given the failed trace and verifier feedback $e$, doctor $D_\phi(\tau^-,e)$ returns an ordered list of anchor--replacement pairs $(i,\hat z)$. The order determines search priority, not correctness.
+
+Verifier $V$ evaluates each pair from checkpoint $s_{i-1}$. The first passing pair certifies recovery, and elimination of every shorter admissible span converts that result into an MRS certificate.
+
+Anchor proposal scores structural anomalies; replacement generation conditions on the failed prefix and anchor. Search covers lengths $\ell=1,\dots,H$, top-$K$ anchors per length, and beam width $B$, capping verification at $KHB$ calls. This bounded test-time search makes the efficiency--effectiveness trade-off explicit \citep{snell2024scaling, wang2025efficient}. With $K=5,H=3,B=2$, the cap is 30 calls; empirical means are 3.1 on the controlled benchmark and 4.8 on \texorpdfstring{$\tau^2$}{tau2}.
+
+On controlled failures, $H=1,2,3$ recovers 26.8\%, 76.4\%, and 98.1\% at 1.0, 1.9, and 3.1 calls. Mean returned length is 2.2 steps (vs.\ 7.2 full steps) and 1.2 on \texorpdfstring{$\tau^2$}{tau2}. Oracle checking confirms exact minimality in 90.9\% of controlled evaluation cells; \texorpdfstring{$\tau^2$}{tau2} averages 4.8 calls.
+
+We apply the same search and stopping rule, without model tuning, to the official \texorpdfstring{$\tau^2$}{tau2} benchmark \citep{yao2024tau, barres2025tau2bench}, using its environment adapter and verifier. Table~\ref{tab:tau2-funnel} reports the resulting funnel across telecom, retail, and airline tasks.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}l r r@{}}
+\toprule
+\textbf{Funnel stage} & \textbf{$N$} & \textbf{Conditional rate} \\
+\midrule
+Source trajectories & 442 & --- \\
+Normalized failures & 149 & $33.7\%$/source \\
+Strict-replay eligible & 53 & $35.6\%$/failure \\
+Recovered & 34 & $64.2\%$/eligible \\
+\bottomrule
+\end{tabular}
+\caption{\texorpdfstring{$\tau^2$}{tau2} strict-replay funnel. The 34 recoveries are 22.8\% of normalized failures and 7.7\% of source trajectories; five recovered cases are multi-step.}
+\label{tab:tau2-funnel}
+\end{table}
+
+\subsection{Minimality Saves Edits Beyond Successful Recovery}\label{sec:minimality-audit}
+
+Successful replay establishes recovery; exhaustive shrinking reveals how much of the repaired interval was actually necessary. We audit 960 controlled failures over 15 seeds and, within the fixed replacement space $\mathcal{C}$, find each proposal's shortest passing contiguous certificate. Table~\ref{tab:shrink-audit} quantifies the edit savings unlocked by minimality.
+
+\begin{table}[tbp]
+\centering
+\small
+\begin{tabular}{c c c c}
+\toprule
+\textbf{Width} & \textbf{Rec.} & \textbf{Needs shrink} & \textbf{Mean removed} \\
+\midrule
+2 & 85.9\% & 17.3\% & 0.35 \\
+3 & 100.0\% & 46.3\% & 0.61 \\
+4 & 100.0\% & 85.9\% & 1.74 \\
+5 & 100.0\% & 100.0\% & 2.61 \\
+\bottomrule
+\end{tabular}
+\caption{Wide-span audit on 960 newly generated \textsc{DependentTools} failures (15 seeds). ``Needs shrink'' is the share of successful proposals that is not already an oracle-minimal certificate.}
+\label{tab:shrink-audit}
+\end{table}
+
+Wider windows reach the same verifier outcome while carrying increasingly removable actions. At width five, shrinking shortens every passing proposal and removes 2.61 actions on average. MRS therefore adds a measurable property beyond recovery: it identifies the compact interval responsible for success, producing an auditable certificate whose boundaries can be reused directly as supervision.
+
+\paragraph{Neighboring repair units.}
+Repair units form a continuum from one step to the full trajectory. We evaluate oracle-action versions of representative points on this continuum over the same 960 failures in Table~\ref{tab:neighbor-units}. Holding replacement quality fixed isolates the structural sufficiency and edit cost of each unit.
+
+\begin{table}[tbp]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Repair unit} & \textbf{Recovery} & \textbf{Actions} \\
+\midrule
+Single step & 14.9\% & 1.00 \\
+Fixed window 3 & 46.2\% & 3.00 \\
+MRS & 100.0\% & 2.53 \\
+Fixed window 5 & 100.0\% & 5.00 \\
+Oracle non-minimal ($h^*+2$) & 100.0\% & 4.26 \\
+Corrected suffix & 100.0\% & 5.61 \\
+Full trajectory & 100.0\% & 8.00 \\
+Unrestricted minimum & 100.0\% & 2.26 \\
+\bottomrule
+\end{tabular}
+\caption{Oracle structural comparison on the same 960 controlled failures. Actions are the mean number of replaced trajectory steps.}
+\label{tab:neighbor-units}
+\end{table}
+
+MRS is the first contiguous unit in the comparison to attain 100\% recovery, at 2.53 replaced actions. Fixed-window 5, corrected suffixes, and full trajectories also recover every case, while replacing 1.98, 2.22, and 3.16 times as many actions. MRS therefore captures the high-success point on the repair-granularity frontier.
+
+\paragraph{Contiguous versus unrestricted repair.}
+The unrestricted cardinality minimum is non-contiguous in 261/960 cases (27.2\%) and uses 2.26 actions on average, compared with 2.53 for MRS. The 0.27-action difference buys a directly replayable interval with explicit start and end checkpoints, making contiguity an efficient systems abstraction for extraction, certification, and reuse.
+
+
+
+
+\section{Experiments}\label{sec:experiments}
+
+We organize the evaluation around three questions.
+
+\textbf{RQ1: Certified compactness.} Can MRS preserve verifier success while replacing fewer actions than neighboring repair units?
+
+\textbf{RQ2: Replayable recovery.} When a trustworthy prefix is available, how effectively can checkpoint-localized repair restore failed public tasks?
+
+\textbf{RQ3: Reuse.} How much value does compact MRS-derived supervision deliver under matched context, example, and token budgets?
+
+\subsection{Experimental Setup}\label{sec:exp-setup}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{l r l l l}
+\toprule
+\textbf{Benchmark} & \textbf{Evaluated population} & \textbf{Replay unit} & \textbf{Verifier} & \textbf{Certificate} \\
+\midrule
+\texorpdfstring{$\tau^2$}{tau2} & 442 sources; 149 failures; 53 eligible & Checkpointed span & Task outcome & Local recovery \\
+\textsc{DependentTools} & 81,920 failures; 7 templates & Exact replacement & Binary simulator & MRS minimality \\
+\textsc{DependentBooking} & 908 failures & Exact replacement & Constraint checker & Structural audit \\
+ToolSandbox & 91 tasks/model; 31/25 failures & Snapshot suffix & Milestone/minefield & Local recovery \\
+AppWorld & 225 tasks/model; test 115/95 failures & Interaction suffix & Official state tests & Local recovery \\
+ALFWorld & 30 tasks/model; 23/17 failures & Action suffix & Binary goal & Local recovery \\
+\bottomrule
+\end{tabular}
+\caption{Evaluation overview. Failure counts separated by a slash are DeepSeek-V3/Qwen3-Max. Controlled exhaustive replay measures exact minimality; public executable environments measure verifier-certified recovery.}
+\label{tab:experiment-overview}
+\end{table*}
+
+Table~\ref{tab:experiment-overview} separates controlled minimality from public recovery. We report every executable failure in each stated slice, with exclusions fixed before model evaluation.
+
+Full retry regenerates from the initial state. Fixed rollback retains a prefix determined by a preset window. Doctor repair selects a checkpoint from the trace and unmet verifier conditions.
+
+Within each benchmark, policies receive the same task feedback and action budget. AppWorld and ALFWorld use deterministic decoding for single candidates; AppWorld uses temperature 0.25 only to diversify the three-candidate doctor condition.
+
+The API identifiers recorded by the runners are \texttt{deepseek-v3} and \texttt{qwen3-max}. ToolSandbox retains its provider decoding defaults. Retries after transport errors repeat the same task and do not count as repair candidates.
+
+We report recovered-failure counts and exact paired McNemar tests because the same failures enter each condition. Benchmark-specific estimates preserve the meaning of each environment's verifier and failure population.
+
+Failure denominators are fixed by the original model executions before any repair is attempted. Every policy is evaluated on the same task identifiers, so a recovery means that the official verifier changes from failure to success on a previously failed item.
+
+For checkpoint policies, the adapter restores the recorded environment state and retains the prefix exactly. Only actions after the selected checkpoint are generated again. A transport or parser failure is logged separately and never treated as task recovery.
+
+Controlled prompting uses a per-sample token budget $M_{\mathrm{tok}}\in\{1{,}400,6{,}000\}$ and $n=160$ samples per cell. Demonstrations are selected under the same token budget for MRS and full-trajectory conditions.
+
+Fine-tuning uses Qwen2.5-7B-Instruct \citep{Yang2024Qwen25TR} with LoRA \citep{hu2022lora}: rank 16, scale 32, dropout 0.05, two epochs, learning rate $10^{-4}$, batch size 1, and 16-step gradient accumulation.
+
+Only the supervision unit changes. Five failure templates and seeds 1--10 form training data; two held-out templates and seeds 11--15 form test data. The example-count and token-mass comparisons use identical held-out evaluation items.
+
+\subsection{Verifier-Backed Recovery Across Public Environments}\label{sec:public-main}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{l l r r r r r}
+\toprule
+\textbf{Benchmark slice} & \textbf{Model} & \textbf{$N$} & \textbf{Retry} & \textbf{Fixed (width)} & \textbf{Doc. $B=1$} & \textbf{Doc. $B=3$} \\
+\midrule
+ToolSandbox executable & DeepSeek-V3 & 31 & 6 & 9 (3/5) & 9 & \textbf{11} \\
+ToolSandbox executable & Qwen3-Max & 25 & 7 & 9 (3/5) & \textbf{11} & \textbf{11} \\
+AppWorld normal-test & DeepSeek-V3 & 115 & 5 & \textbf{10} (1) & 6 & 9 \\
+AppWorld normal-test & Qwen3-Max & 95 & 3 & \textbf{5} (3) & 3 & \textbf{5} \\
+ALFWorld valid-seen & DeepSeek-V3 & 23 & \textbf{7} & 3 (3) & 3 & 4 \\
+ALFWorld valid-seen & Qwen3-Max & 17 & \textbf{4} & 1 (1/3) & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Matched recovery counts on public failures. Parentheses identify the strongest fixed rollback width; ties list both widths. Doctor outputs are accepted by each benchmark's executable verifier.}
+\label{tab:public-summary}
+\end{table*}
+
+Table~\ref{tab:public-summary} reveals a prefix-validity axis across public environments. ToolSandbox rewards doctor-selected checkpoints for both models. AppWorld shows that compact rollback can be supplied either by a learned doctor or a short fixed window. ALFWorld's exploration failures reward a fresh plan from the initial state. This cross-environment structure turns repair granularity into a routing decision: preserve and repair a trustworthy prefix; restart when the plan itself is globally misdirected.
+
+\subsection{ToolSandbox: Localization Helps}\label{sec:toolsandbox}
+
+ToolSandbox \citep{lu2024toolsandbox} supplies conversational tool-use scenarios, snapshots, and milestone/minefield evaluators.
+
+Of 129 canonical \textsc{No-Distraction-Tools} scenarios, 38 require an unavailable RapidAPI service. We evaluate the remaining 91 rather than count infrastructure failures as model failures.
+
+Certified functional success requires all non-linguistic milestones and no minefields, excluding only terminal-response ROUGE. DeepSeek-V3 succeeds on 60/91 tasks (65.9\%; Wilson 95\% CI [55.7\%, 74.8\%]).
+
+All 31 DeepSeek-V3 failures enter every condition. Retry recovers 6; fixed-1/3/5 recover 6/9/9; and doctor $B=1/3$ recovers 9/11 using 1.00/1.13 rollouts. The doctor yields seven paired wins and two losses against retry ($p=0.180$). Qwen3-Max completes 66/91 tasks; on its 25 failures, doctor $B=1/3$ recovers 11/11 versus 7 for retry and 9 for fixed-3/5, with four paired wins and no losses ($p=0.125$). Crucially, Qwen reaches all 11 recoveries with a single doctor candidate, demonstrating that checkpoint selection and verifier feedback---rather than additional rollouts---drive the observed gain.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Repair policy} & \textbf{Recovered} & \textbf{Rollouts} \\
+\midrule
+Full retry + feedback & 6/31 (19.4\%) & 1.00 \\
+Fixed rollback 1 & 6/31 (19.4\%) & 1.00 \\
+Fixed rollback 3 & 9/31 (29.0\%) & 1.00 \\
+Fixed rollback 5 & 9/31 (29.0\%) & 1.00 \\
+Doctor checkpoint, $B=1$ & 9/31 (29.0\%) & 1.00 \\
+Doctor checkpoint, $B=3$ & 11/31 (35.5\%) & 1.13 \\
+\bottomrule
+\end{tabular}
+\caption{Matched repair policies on all 31 eligible ToolSandbox functional failures. Checkpoint policies regenerate the suffix from restored state and receive certification from the milestone/minefield verifier.}
+\label{tab:toolsandbox-repair}
+\end{table}
+
+These public candidates regenerate suffixes from restored checkpoints and therefore measure certified local recovery. Section~\ref{sec:minimality-audit} complements this experiment with exhaustive recorded-suffix replay, which measures exact minimality.
+
+\subsection{AppWorld: Compact Rollback with Executable State Tests}\label{sec:appworld}
+
+AppWorld \citep{trivedi2024appworld} supplies executable applications and programmatic tests of requested changes and collateral damage. With its simplified full-code agent, compressed API documentation, and three demonstrations, DeepSeek-V3 and Qwen3-Max complete 26/57 and 34/57 development tasks (TGC 45.6/59.7\%; SGC 31.6/47.4\%). On all 168 held-out \texttt{test\_normal} tasks, Qwen3-Max and DeepSeek-V3 complete 73 and 53 (TGC 43.5/31.6\%; SGC 33.9/14.3\%), leaving 95 and 115 failures.
+
+Every failure enters every condition. From a clean task state, we replay an unchanged prefix, regenerate from an interaction checkpoint (one Python block), and invoke the official evaluator. We compare feedback-guided full retry, fixed rollbacks of one/three interactions, and doctor-selected checkpoints with one/three candidates. The doctor sees the trace and unmet tests, but no reference solution or hidden values.
+
+Recovery counts for full/fixed-1/fixed-3/doctor-$B1$/doctor-$B3$ are 3/0/1/2/2 on DeepSeek development failures ($n=31$) and 2/1/3/2/4 on Qwen ($n=23$). On normal-test they are 3/3/5/3/5 for Qwen ($n=95$) and 5/10/7/6/9 for DeepSeek ($n=115$). Doctor-$B3$ yields two paired wins and no losses over retry for Qwen ($p=0.5$), and seven wins to three losses for DeepSeek ($p=0.34$). Fixed rollback reaches 10/115 and 5/95 recoveries, showing that transactional tasks often expose useful recency structure. Doctor repair regenerates only 1.47--1.62 interactions versus 2.13--2.35 for retry, demonstrating compact verifier-backed recovery without reference solutions or hidden evaluator values.
+
+\subsection{ALFWorld: Prefix Validity Separates Repair from Restart}\label{sec:alfworld}
+
+ALFWorld \citep{shridhar2021alfworld} provides deterministic household tasks with binary verification and admissible actions. Every condition receives the same 20-action regeneration budget.
+
+On 30 \texttt{valid\_seen} games, Qwen3-Max completes 13. Across its 17 failures, full retry recovers 4 and each localized policy recovers 1 (three retry-only, $p=0.25$). DeepSeek-V3 completes 7/30; on its 23 failures, retry recovers 7, doctor-$B3$ recovers 4, doctor-$B1$ recovers 3, and fixed windows recover 2--3 (three retry-only, $p=0.25$).
+
+These embodied failures supply the complementary global regime: the initial exploration plan, rather than a localized tool interaction, often needs replacement. Together with ToolSandbox, ALFWorld identifies prefix validity as the operational signal for choosing between checkpoint repair and restart.
+
+\subsection{Downstream Supervision: Local versus Full}\label{sec:supervision}
+
+\label{sec:incontext}
+For in-context prompting at 1,400 tokens, MRS beats full-trajectory demonstrations in 10/14 configurations by 6.3--53.3 points. On 160 paired failures, it recovers 148 versus 131.
+
+The 24 MRS-only and seven full-only outcomes give McNemar $p=0.0033$. MRS therefore turns the same context allowance into substantially more successful supervision by concentrating the demonstration on the failure-relevant interval.
+
+\label{sec:sft}
+For training-time evaluation, we fine-tune Qwen2.5-7B-Instruct on $7{,}680$ examples. With matched example counts, full-trajectory and MRS supervision recover 51.9\% and 67.3\%.
+
+With matched token mass, they recover 55.4\% and 64.1\%. MRS also improves exact-minimal localization from 42.1\% to 58.9\%.
+
+Matching token mass shows that the improvement is not explained by fitting more short examples alone. The MRS representation supplies a cleaner alignment target: it couples the failure anchor, the necessary correction span, and verifier-certified success while excluding unrelated trajectory content.
+
+\section{Discussion: MRS as a Repair Primitive}\label{sec:discussion}
+
+The experiments establish three roles for MRS. First, it is a \emph{certificate of causal economy}. Fixed-5, corrected suffixes, full trajectories, and MRS all recover every controlled audit failure, while MRS replaces 2.53 rather than 5.00--8.00 actions. This is a 1.98--3.16$\times$ reduction in intervention size at identical verifier success. Even against the unrestricted non-contiguous minimum, contiguity costs only 0.27 actions on average while preserving a directly replayable interval.
+
+The search trace also exposes an efficiency frontier. Increasing $H$ from 1 to 2 and 3 raises controlled recovery from 26.8\% to 76.4\% and 98.1\% at 1.0, 1.9, and 3.1 mean verifier calls. Returned repairs average 2.2 actions against 7.2-action trajectories, and oracle checking confirms exact minimality in 90.9\% of cells. MRS thus concentrates test-time compute on progressively larger local hypotheses.
+
+Second, MRS is a \emph{recovery primitive}. ToolSandbox shows that selecting a trustworthy checkpoint can raise observed recovery for two model families at essentially one rollout per failure. AppWorld demonstrates that executable state tests can certify compact interaction-level rollback, and ALFWorld supplies the complementary signal for restarting globally misdirected plans. The resulting systems design is a repair router that first estimates prefix validity and then chooses local MRS search, fixed rollback, or full restart.
+
+Generator--verifier separation makes this primitive portable. The doctor allocates search compute, while the environment defines success independently. One extraction interface can operate across binary simulators, milestone evaluators, executable application tests, and task-level goals.
+
+Third, MRS is a \emph{high-density supervision unit}. Under equal context, it recovers 148/160 failures versus 131/160 for full trajectories. Under matched fine-tuning examples, it improves recovery by 15.4 points; under matched token mass, it improves recovery by 8.7 points. Exact-minimal localization simultaneously rises by 16.8 points. These gains make certified repair spans useful beyond immediate recovery: they convert failure logs into compact demonstrations and post-training targets.
+
+Each certificate binds a failed prefix, explicit repair boundaries, a successful replacement, and an independently checked outcome. The same object supports runtime recovery, in-context retrieval, and supervised post-training without carrying unrelated portions of a full retry. The results show that this representation directs more of the learning budget to failure-relevant decisions.
+
+The method's deployment contract is explicit and operational: checkpoints preserve state, replay executes candidate interventions, and an external verifier certifies task success. These capabilities are increasingly available in tool sandboxes, executable application benchmarks, simulators, and software agents. Within this contract, MRS turns recovery from an unstructured retry into a measurable search problem with clear boundaries, bounded verification cost, and reusable outputs.
+
+\section{Conclusion}\label{sec:conclusion}
+
+MRS introduces a new target for agent repair: find the smallest contiguous intervention that an executable verifier can certify. The doctor--patient--verifier pipeline realizes this target without training, recovers public replayable failures, and reduces controlled repair size by up to 3.16$\times$ at equal success. The same certificates improve both prompting and fine-tuning under matched budgets. By making recovery local, auditable, and reusable, MRS provides a practical foundation for turning failed long-horizon trajectories into verified repair knowledge.
+
+
+
+\iffalse
+\appendix
+
+\section{Additional Cross-Consumer Results}\label{app:cross-consumer}
+
+We provide supplementary cross-consumer results across seven representative model families. At the default context resource budget ($mt = 6000$), both MRS and global full-trajectory imitation frameworks achieve near-perfect task recovery thresholds on three primary frontier model configurations: DeepSeek-R1, Claude-3.5-Sonnet, and GPT-4o. Across the remaining four open-source evaluator families, the MRS paradigm consistently maintains robust recovery tracking bounded precisely between $93\%$ and $100\%$ under identical resource budgets.
+
+We concurrently execute a focused three-axis content decomposition analysis utilizing the Claude-3.5-Sonnet architecture. While direct contextual prompting absent baseline demonstrations yields an $86.0\%$ base recovery rate, optimization via localized MRS alignment targets increases performance to $99.4\%$. Conversely, explicit adversarial content corruption degrades recovery efficiency to $76.0\%$, whereas explicit anchor displacement and sequential order perturbations remain highly stable above a $94.0\%$ baseline. This behavioral variation empirically validates that frontier reasoning architectures preserve a structural capacity to override contextual perturbations when afforded sufficient reasoning headroom.
+
+\section{Budget-Restricted Recovery Across Vendors}\label{app:tau2-budget}
+
+We evaluate budget-restricted recovery dynamics ($mt = 1400$) on the controlled \texttt{dependent\_tools} benchmark environment. The localized structural density of MRS yields systematic improvements over baseline global full-trajectory imitation, establishing absolute improvements of $+18.1$ percentage points on DeepSeek-R1, $+15.6$ percentage points on DeepSeek-V3, and $+6.3$ percentage points on Qwen2.5-72B-Instruct.
+
+Conversely, evaluating the identical asset-restricted token allocation on the live \texorpdfstring{$\tau^2$}{tau2} telecom benchmark tracking matrix reveals a systematic performance collapse across traditional baselines. Specifically, the global full-trajectory sequence configuration for DeepSeek-V3 exhibits a drastic degradation of $-93.3$ percentage points, followed by GPT-4o at $-55.0$ percentage points, and Claude-3.5-Sonnet at $-5.0$ percentage points relative to their unconstrained, default-budget baselines.
+
+\section{Tightness of Practical Minimality}\label{app:tightness}
+
+We systematically audit the behavioral tightness of the practical deployed extractor's span length metric ($h^*_{\text{pract}}$) contrasted directly against the theoretical reference plan bound ($h^*$) across the controlled benchmark suite. Across $22$ independent, single-demonstration MRS-certified evaluation cells, a dominant $20$ cells ($90.9\%$) successfully converge on exact mathematical minimality where $h^*_{\text{pract}} = h^*$. The remaining two outlier evaluation cells preserve tightly bounded variances tracking within a localized $0.7$ percentage point margin of the strict upper-bound anchor. For the unannotated real-world \texorpdfstring{$\tau^2$}{tau2} baseline, where ground-truth reference sequences remain absent, we report $h^*_{\text{pract}}$ as a budget-relative practical minimum, noting that the absolute global minimum may parameterize a smaller subset.
+
+\section{Anchor Ranker Keyword Ablation}\label{app:ranker-ablation}
+
+To assess the operational independence of our localization pipeline, we perform an offline keyword ablation study across $n = 28$ certified \texorpdfstring{$\tau^2$}{tau2} telecom execution failures, directly contrasting the ranking model with and without the integration of $23$ domain-specific anomaly keywords. In the complete absence of curated keywords, top-1 localized anchor identity agreement decays to $28.6\%$, the top-3 mean Jaccard similarity index drops to $46.4\%$, and the top-5 mean Jaccard metric bounds settle at $55.3\%$. Notably, no individual failure trace preserves an identical top-5 sequential ordering profile post-ablation.
+
+However, subsequent spatial verification indicates that the diverging unaugmented top anchors typically concentrate closely within a localized $\pm 2$ step window of the keyword-augmented outputs. Because our automated extraction protocol executes an integrated beam search over top-$K = 5$ candidate anchors with a sequential search depth of $H = 3$ and local beam width $B = 2$, the certified MRS is robustly recovered whenever a valid success-restoring path exists within the visited window. Consequently, the performance degradation induced by keyword exclusion is tightly bound and fails to disrupt the structural integrity of the post-hoc extraction loop.
+
+\section{Three-Axis Content Ablation Data}\label{app:content-ablation-table}
+
+Table~\ref{tab:content-ablation} documents the full three-axis content decomposition matrix evaluated across ten prominent language model configurations spanning five global developers, expanding upon the macro trends outlined in our main analysis.
+
+\begin{table*}[tbp]
+\centering
+\small
+\begin{tabular}{l c c c c c c c c c c}
+\toprule
+\textbf{Condition Matrix} & \textbf{DS-R1} & \textbf{GPT-4o} & \textbf{DS-V3} & \textbf{Sonnet} & \textbf{Q72B} & \textbf{Mini} & \textbf{Haiku} & \textbf{Flash} & \textbf{Q7B} & \textbf{Q14B} \\
+\midrule
+Direct (No Demo) & 50.0 & --- & --- & --- & --- & --- & --- & --- & --- & --- \\
+MRS (Ours) & \textbf{96.9} & \textbf{96.7} & \textbf{98.3} & \textbf{98.3} & \textbf{96.7} & \textbf{98.3} & \textbf{91.7} & \textbf{93.3} & \textbf{99.4} & 58.3 \\
+\midrule
+\multicolumn{11}{l}{\textit{Negative Structural Controls}} \\
+Anchor-Shifted ($\Delta=2$) & 77.5 & 81.7 & --- & 95.0 & --- & 66.7 & 36.7 & 96.7 & --- & --- \\
+Bloated Certificate ($h^*+1$) & --- & 100.0 & --- & 100.0 & --- & 98.3 & 80.0 & --- & --- & --- \\
+Order-Shuffled Sequence & 86.9 & 33.3 & \textbf{15.0} & 83.3 & 43.3 & 56.7 & 58.3 & 83.3 & \textbf{100.0} & \textbf{10.0} \\
+Content-Corrupted Text & 44.4 & \textbf{11.7} & \textbf{10.0} & 53.3 & \textbf{10.0} & \textbf{10.0} & 21.7 & \textbf{16.7} & 71.7 & \textbf{10.0} \\
+\bottomrule
+\end{tabular}
+\caption{Three-axis structural content decomposition evaluated across ten model architectures. All metrics indicate the final task recovery percentage. Model nomenclature maps directly to validated operational configurations. Cells marked with dashes indicate unmeasured entries.}
+\label{tab:content-ablation}
+\end{table*}
+The content corruption axis emerges as our most stable empirical finding: targeted textual corruption collapses recovery boundaries to an absolute window between $10.0\%$ and $22.0\%$ across six of the nine newly incorporated model families, falling substantially below their respective undemonstrated baselines. This degradation is consistent with prior evidence that language models can imitate false information in demonstrations \citep{halawi2024overthinking}; establishing a shared mechanism would require a separate activation-level analysis. Claude-3.5-Sonnet acts as a resilient architecture, retaining $71.7\%$ on corrupted context inputs and achieving a complete $100.0\%$ baseline on order-shuffled trajectories, consistent with the high-capacity saturation behavior observed in the main text.
+
+Conversely, sequential order sensitivity proves highly consumer-dependent: specific compact architectures collapse entirely to an execution baseline between $10.0\%$ and $15.0\%$, whereas frontier configurations preserve robust tracking metrics extending up to $100.0\%$. Finally, the spatial anchor axis displays a characteristic non-linear degradation tracking window across baseline model profiles.
+
+\section{Cross-Domain Distance Specification}\label{app:domain-distance-table}
+
+Table~\ref{tab:domain-distance} specifies the operational macro differences separating the controlled \texttt{dependent\_tools} training environment from the real-world \texorpdfstring{$\tau^2$}{tau2} telecom benchmark across six primary system-level tracking dimensions.
+
+\begin{table*}[tbp]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Structural Property Matrix} & \textbf{\texttt{dependent\_tools}} & \textbf{\texorpdfstring{$\tau^2$}{tau2} telecom} \\
+\midrule
+Mean execution trajectory length (steps) & $7.2$ & $14.6$ \\
+Mean state-dependency graph complexity depth & $3.4$ & $6.8$ \\
+Action space total cardinality & $7$ functional tools & $14$ distinct APIs \\
+System interaction topology & Single-agent loop & Agent $\leftrightarrow$ User simulation \\
+Outcome verifier architecture & Deterministic check & LLM Simulator + Evaluator \\
+Surface-token Jaccard index (cross-domain) & \multicolumn{2}{c}{$0.08$} \\
+\bottomrule
+\end{tabular}
+\caption{Systematic cross-domain distance specification between \texttt{dependent\_tools} and the real-world \texorpdfstring{$\tau^2$}{tau2} telecom benchmark. The disjoint surface token distribution confirms that the transferable signature is structural rather than lexical.}
+\label{tab:domain-distance}
+\end{table*}
+
+The two evaluation environments diverge completely across every validated systemic tracking axis. The near-disjoint lexical distribution (parameterized by a minimal cross-domain surface-token Jaccard index of exactly $0.08$) rigorously certifies that the cross-domain transfer capabilities documented throughout our primary evaluation loop stem from the acquisition of abstract structural recovery priors rather than simplistic lexical surface-form completion.
+
+\section{Anchor-Shift Sensitivity Analysis}\label{app:anchor-shift}
+
+Our empirical sensitivity sweep across three distinct consumer model architectures demonstrates that as the contextual demonstration anchor is artificially displaced from the ground-truth historical failure step, downstream recovery performance experiences severe degradation. At localized small displacement steps, consumer policies systematically fail to align with the altered execution contexts. However, under maximum horizontal shifts, high-capability frontier reasoning models demonstrate a capacity to partially recover task alignment by actively detecting the underlying structural mismatch and falling back to independent tactical inference, whereas compact resource-constrained architectures exhibit complete and unmitigated performance degradation across the entire variance spectrum.
+
+\section{Cross-Template N-Shot Scaling Dynamics}\label{app:nshot}
+
+Our empirical analysis of $N$-shot scaling curves evaluated under cross-template mismatched demonstration contexts reveals robust optimization trends. When scaled within a concise configuration bounding $N = 2$ to $N = 4$ context examples, mismatched-template MRS sequences successfully bridge the majority of the operational gap separating specialized within-template baselines, confirming that the structural recovery sequence generalizes well without requiring narrow intra-template specialization.
+
+Our granular per-template recovery matrix mapped across $8$ experimental conditions and $7$ target failure categories further highlights a highly localized, diagonal-dominant density distribution. This confirms that contextual retrieval achieves maximum efficacy when executed against structurally aligned task templates, tracking consistently between $88.0\%$ and $93.0\%$. Conversely, off-diagonal segments characterize structurally distinct task profiles, parameterizing a clear manifestation of negative structural transfer where geometric alignment is absent.
+
+\section{Reproducibility Protocol}\label{app:reproducibility}
+
+To guarantee rigid academic reproducibility and facilitate open-source extension of these boundaries, we release the following core engineering artifacts:
+
+\begin{itemize}
+    \item The complete controlled benchmark generator pipeline containing full \texttt{dependent\_tools} and \texttt{dependent\_booking} task families.
+    \item The automated \texorpdfstring{$\tau^2$}{tau2} extraction suite alongside comprehensive cross-domain MRS demonstration scripts.
+    \item Baseline replication environments for iterative Reflexion implementations deployed on \texorpdfstring{$\tau^2$}{tau2}.
+    \item Public-benchmark runners, failure manifests, and per-task verifier outputs for ToolSandbox, AppWorld, and ALFWorld.
+    \item Complete LoRA Parameter-Efficient Fine-Tuning optimization scripts and downstream policy evaluation codebases.
+\end{itemize}
+
+All empirical simulations maintain strict pseudo-random seeding constraints to ensure deterministic replication. Evaluation interfaces conform entirely to public specifications: the official open-source \texorpdfstring{$\tau^2$}{tau2} evaluation suite governs real-world benchmark evaluations, while a custom deterministic graph verifier manages the controlled benchmark tracking loop. Every independent evaluation cell explicitly accounts for its absolute sample sizing ($n$) and incorporates corresponding Wilson $95\%$ confidence bounds where statistically appropriate. 
+
+A unified tracking asset, archived under the filename \texttt{v8\_all\_runs\_20260514.json}, accompanies this submission package to provide the exhaustive repository of all $100+$ controlled execution runs. The corresponding public repository URL will be unveiled within the camera-ready version of the text, adhering strictly to the dual-blind reviewing protocol during the initial double-blind review phase.
+
+\paragraph{Note on JSON semantics.}
+The supplementary data ledger \texttt{v8\_all\_runs\_20260514.json} documents consumer-side task recovery rates partitionable by individual model checkpoints, task slices, contextual demonstration styles, and absolute $N$-shot scaling counts. These metrics map directly onto the in-context prompting results detailed within our main empirical evaluation loop. 
+
+Crucially, the theoretical reference plan multi-step density of $72\%$ documented in Section~\ref{sec:trajanalysis} is measured on our controlled \textsc{DependentTools} benchmark, which instantiates strong causal dependencies. It does not directly apply to mixed-dependency benchmarks like \texorpdfstring{$\tau^2$}{tau2}, where the observed multi-step proportion (of successful recoveries) is $14.7\%$. The $72\%$ figure indexes the cumulative share of failed trajectories whose absolute minimum verifier-certified repair span necessitates $h^* \geq 2$ under exhaustive replay-search using multiple reference plans, computed offline over the strong-dependency distribution. Investigators cross-referencing the underlying JSON schema are advised to audit the integrated field metadata keys rather than searching for the global $72\%$ environment constant as a single model evaluation cell.
+
+
+\fi
+\small
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,28 @@
+general:
+  training_method: dagger
+
+env:
+  type: AlfredTWEnv
+  domain_randomization: false
+  goal_desc_human_anns_prob: 0.0
+  expert_type: handcoded
+  task_types: [1, 2, 3, 4, 5, 6]
+
+logic:
+  domain: ./alfworld_data/logic/alfred.pddl
+  grammar: ./alfworld_data/logic/alfred.twl2
+
+dataset:
+  data_path: ./alfworld_data/json_2.1.1/train
+  eval_id_data_path: ./alfworld_data/json_2.1.1/valid_seen
+  eval_ood_data_path: ./alfworld_data/json_2.1.1/valid_unseen
+  num_train_games: 0
+  num_eval_games: 5
+
+dagger:
+  training:
+    max_nb_steps_per_episode: 50
+
+rl:
+  training:
+    max_nb_steps_per_episode: 50

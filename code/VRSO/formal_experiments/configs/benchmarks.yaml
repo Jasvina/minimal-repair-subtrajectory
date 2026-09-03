@@ -1,0 +1,10 @@
+dependent_tools:
+  train_examples: 512
+  eval_examples: 1024
+  max_span_length: 4
+  failure_set: extended
+
+tau2:
+  domains: [airline, retail, telecom]
+  pilot_tasks_per_domain: 20
+  main_split: base
